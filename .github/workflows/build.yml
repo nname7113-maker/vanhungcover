@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,7 +18,18 @@ jobs:
           gradle-version: '8.7'
       - run: unzip -o vanhungcover.zip
       - run: gradle -p vanhungcover assembleDebug
+      - name: Đặt tên APK theo phiên bản
+        run: |
+          VER=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" vanhungcover/app/build.gradle)
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          cp vanhungcover/app/build/outputs/apk/debug/app-debug.apk "vanhungcover-$VER.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: VanHungCover-APK
-          path: vanhungcover/app/build/outputs/apk/debug/app-debug.apk
+          name: vanhungcover-${{ env.VER }}
+          path: vanhungcover-${{ env.VER }}.apk
+      - name: Đăng lên Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v$VER" >/dev/null 2>&1 || gh release create "v$VER" --title "Vân Hùng Cover $VER" --notes "Bản $VER"
+          gh release upload "v$VER" "vanhungcover-$VER.apk" --clobber
